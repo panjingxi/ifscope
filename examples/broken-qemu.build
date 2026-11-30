@@ -1,0 +1,75 @@
+###############################################################################
+## ifscope example: a QNX 7.1 -> 8.0 port that "almost" works.
+##
+## Every problem in this file is deliberate; `ifscope lint` should find them.
+## Run with --search examples/sysroot/x86_64 to enable the ELF checks.
+###############################################################################
+
+[image=0x1400000]
+[virtual=x86_64,multiboot] boot = {
+    startup-x86 -D 8250
+    PATH=/proc/boot:/bin:/sbin LD_LIBRARY_PATH=/proc/boot:/lib:/lib/dll procnto-smp-instr -v
+}
+
+[+script] .script = {
+    slogger2 &
+    pipe &
+
+    # BUG: waits for /dev/pci before pci-server is started (stalls 5 s)
+    waitfor /dev/pci
+    pci-server &
+
+    devc-ser8250 -e -b115200 0x3f8,4 &
+    waitfor /dev/ser1
+
+    # BUG: devb-eide registers /dev/hd0, not /dev/sd0
+    devb-eide blk cache=2m &
+    waitfor /dev/sd0
+
+    # BUG: QNX 7.1 networking - io-pkt is gone in 8.0
+    io-pkt-v6-hc -d e1000
+    mount -t dos -o mntperms=0777 /dev/hd0t11 /mnt
+
+    # BUG: shell syntax isn't supported in startup scripts
+    slog2info | grep error
+
+    # BUG: interactive shell in the foreground - nothing below it runs
+    reopen /dev/ser1
+    [+session] ksh
+
+    devc-pty &
+    qconn
+}
+
+## Libraries
+/lib/libc.so=libc.so
+/lib/libgcc_s.so=libgcc_s.so
+/lib/dll/devnp-e1000.so=devnp-e1000.so
+
+## Programs
+/sbin/slogger2=slogger2
+/sbin/pipe=pipe
+/sbin/pci-server=pci-server
+/sbin/devc-ser8250=devc-ser8250
+/sbin/devb-eide=devb-eide
+/sbin/io-pkt-v6-hc=io-pkt-v6-hc
+/bin/ksh=ksh
+/bin/mount=mount
+/bin/slog2info=slog2info
+/usr/bin/telemetryd=telemetryd
+[uidd=0] /usr/bin/sensor-cli=sensor-cli_aarch64
+
+## Configuration
+[perms = 0644] /etc/hosts = {
+127.0.0.1 localhost
+}
+/etc/hosts=/etc/hosts
+
+[perms=0777] /etc/motd = {
+Welcome to QNX
+}
+
+/etc/profile = {
+export HOME=/
+export PS1="${HOSTNAME}# "
+}

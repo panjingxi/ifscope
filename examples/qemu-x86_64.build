@@ -1,0 +1,99 @@
+###############################################################################
+## ifscope example: minimal QNX 8.0 image for QEMU x86_64
+##
+## Written from the syntax documented in the QNX SDP 8.0 mkifs reference.
+## Boot it with:  qemu-system-x86_64 -kernel qemu-x86_64.ifs -serial stdio ...
+###############################################################################
+
+# Load high so the decompressed image doesn't overwrite itself (mkifs docs).
+[image=0x1400000]
+[virtual=x86_64,multiboot +compress] boot = {
+    startup-x86 -D 8250
+    PATH=/proc/boot:/bin:/usr/bin:/sbin:/usr/sbin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll procnto-smp-instr -v
+}
+
+[+script uid=0 gid=0 perms=0644] .script = {
+    # The runtime linker lives in the IFS; expose it where programs expect it.
+    procmgr_symlink ../../proc/boot/ldqnx-64.so.2 /usr/lib/ldqnx-64.so.2
+    procmgr_symlink /dev/shmem /tmp
+
+    display_msg "Welcome to QNX 8.0 on QEMU x86_64"
+    SYSNAME=nto
+    TERM=qansi
+
+    slogger2 &
+    waitfor /dev/slog2
+    pipe &
+    random &
+
+    [pri=20f] devc-ser8250 -e -b115200 0x3f8,4 &
+    waitfor /dev/ser1
+
+    pci-server --bus-scan-limit=8 &
+    waitfor /dev/pci
+
+    devb-eide blk cache=4m &
+    waitfor /dev/hd0 10
+    mount -t qnx6 /dev/hd0t179 /data
+
+    io-sock -m pci -d em &
+    waitfor /dev/socket
+    dhcpcd -bqq
+
+    reopen /dev/ser1
+    display_msg "Starting shell ..."
+    [+session] ksh &
+}
+
+[uid=0 gid=0]
+
+###############################################################################
+## Libraries
+###############################################################################
+ldqnx-64.so.2=ldqnx-64.so.2
+/lib/libc.so=libc.so
+/lib/libgcc_s.so=libgcc_s.so
+/lib/libm.so=libm.so
+/lib/libsocket.so=libsocket.so
+/lib/libslog2.so=libslog2.so
+/lib/libpci.so=libpci.so
+/lib/libcam.so=libcam.so
+/lib/dll/io-blk.so=io-blk.so
+/lib/dll/cam-disk.so=cam-disk.so
+/lib/dll/fs-qnx6.so=fs-qnx6.so
+/lib/dll/devs-em.so=devs-em.so
+/lib/dll/mods-pci.so=mods-pci.so
+
+###############################################################################
+## Programs
+###############################################################################
+/sbin/slogger2=slogger2
+/sbin/pipe=pipe
+/sbin/random=random
+/sbin/devc-ser8250=devc-ser8250
+/sbin/pci-server=pci-server
+/sbin/devb-eide=devb-eide
+/sbin/io-sock=io-sock
+/sbin/dhcpcd=dhcpcd
+/bin/mount=mount
+/bin/ksh=ksh
+/bin/slog2info=slog2info
+/bin/pidin=pidin
+
+[type=link] /bin/sh=/bin/ksh
+
+###############################################################################
+## Configuration
+###############################################################################
+[perms=0644] /etc/profile = {
+export HOME=/
+export PATH=/proc/boot:/bin:/usr/bin:/sbin:/usr/sbin
+export LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll
+}
+
+[perms=0644] /etc/hosts = {
+127.0.0.1   localhost
+10.0.2.2    qemu-host
+}
+
+[type=dir dperms=0755] /data

@@ -1,0 +1,90 @@
+###############################################################################
+## ifscope example: Raspberry Pi 5 (BCM2712) QNX 8.0 image
+##
+## Shows the "helper script" pattern used by the public QNX RPi5 BSP: the
+## startup script launches small ksh scripts embedded as inline files, and
+## ifscope follows them to learn which devices they create.
+###############################################################################
+
+[-optional]
+[image=0x80000]
+[virtual=aarch64le,raw] boot = {
+    startup-bcm2712-rpi5 -v -u reg
+    PATH=/proc/boot:/sbin:/bin:/usr/bin:/usr/sbin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll:/lib/dll/pci procnto-smp-instr -v
+}
+
+[+script uid=0 gid=0 perms=0644] startup-script = {
+    procmgr_symlink ../../proc/boot/ldqnx-64.so.2 /usr/lib/ldqnx-64.so.2
+    SYSNAME=nto
+    TERM=qansi
+
+    slogger2
+    pipe
+    random
+
+    display_msg "Starting debug UART (/dev/ser10) ..."
+    devc-serpl011-rpi5 -b115200 -c44236800 -e -F -u10 0x107d001000,153
+    waitfor /dev/ser10
+
+    # PCIe (the RP1 south-bridge sits behind it) is brought up by a helper.
+    ksh /proc/boot/pci_start.sh
+
+    display_msg "Starting SD card driver (/dev/sd0) ..."
+    sh -c "devb-sdmmc-bcm2712 sdio addr=0x1000fff000,irq=305 disk name=sd"
+    waitfor /dev/sd0
+
+    ksh /proc/boot/net_start.sh
+
+    reopen /dev/ser10
+    [+session] ksh &
+}
+
+[uid=0 gid=0]
+
+[type=link] /bin/sh=/bin/ksh
+[type=link] /dev/console=/dev/ser10
+
+[perms=0755] pci_start.sh = {
+#!/bin/ksh
+PCI_HW_MODULE=/lib/dll/pci/pci_hw-bcm2712-rpi5.so pci-server --bus-scan-limit=3 -c &
+waitfor /dev/pci
+}
+
+[perms=0755] net_start.sh = {
+#!/bin/ksh
+echo "Starting networking ..."
+io-sock -m phy -m fdt -d cgem
+waitfor /dev/socket
+dhcpcd -bqq
+}
+
+ldqnx-64.so.2=ldqnx-64.so.2
+/lib/libc.so=libc.so
+/lib/libgcc_s.so=libgcc_s.so
+/lib/libm.so=libm.so
+/lib/libsocket.so=libsocket.so
+/lib/libslog2.so=libslog2.so
+/lib/libpci.so=libpci.so
+/lib/libcam.so=libcam.so
+/usr/lib/libfdt.so=libfdt.so
+
+/lib/dll/io-blk.so=io-blk.so
+/lib/dll/cam-disk.so=cam-disk.so
+/lib/dll/fs-qnx6.so=fs-qnx6.so
+/lib/dll/devs-cgem.so=devs-cgem.so
+/lib/dll/mods-phy.so=mods-phy.so
+/lib/dll/mods-fdt.so=mods-fdt.so
+/lib/dll/pci/pci_hw-bcm2712-rpi5.so=pci/pci_hw-bcm2712-rpi5.so
+
+/sbin/slogger2=slogger2
+/sbin/pipe=pipe
+/sbin/random=random
+/sbin/devc-serpl011-rpi5=devc-serpl011-rpi5
+/sbin/pci-server=pci-server
+/sbin/devb-sdmmc-bcm2712=devb-sdmmc-bcm2712
+/sbin/io-sock=io-sock
+/sbin/dhcpcd=dhcpcd
+/bin/ksh=ksh
+/bin/pidin=pidin
+# Helper scripts run under ksh, where 'waitfor' is the external utility
+/bin/waitfor=waitfor

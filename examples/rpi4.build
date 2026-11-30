@@ -1,0 +1,107 @@
+###############################################################################
+## ifscope example: Raspberry Pi 4 (BCM2711) QNX 8.0 image
+##
+## Hand-written for ifscope from the documented mkifs syntax; driver options
+## follow the public QNX RPi4 BSP conventions. Not a drop-in BSP buildfile.
+###############################################################################
+
+[-optional]
+[image=0x80000]
+[virtual=aarch64le,raw] boot = {
+    # -u reg: QNX 8.0 passes the device tree to io-sock via the startup asinfo
+    startup-bcm2711-rpi4 -v -D miniuart -u reg
+    PATH=/proc/boot:/sbin:/bin:/usr/bin:/usr/sbin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll:/lib/dll/pci procnto-smp-instr -v
+}
+
+[+script uid=0 gid=0 perms=0644] startup-script = {
+    procmgr_symlink ../../proc/boot/ldqnx-64.so.2 /usr/lib/ldqnx-64.so.2
+    procmgr_symlink /dev/shmem /tmp
+
+    SYSNAME=nto
+    TERM=qansi
+    ENV=/etc/profile
+
+    slogger2
+    pipe
+    mqueue
+    random
+
+    display_msg "Starting serial console (/dev/ser1) ..."
+    devc-serminiuart -b115200 -c500000000 -e -F -u1 0xfe215000,125
+    waitfor /dev/ser1
+
+    display_msg "Starting PCI server ..."
+    PCI_HW_MODULE=/lib/dll/pci/pci_hw-bcm2711-rpi4.so
+    pci-server --bus-scan-limit=1 -c &
+    waitfor /dev/pci
+
+    display_msg "Starting SD card driver (/dev/sd0) ..."
+    devb-sdmmc-bcm2711 mem name=below1G sdio addr=0xfe340000,irq=158 disk name=sd
+    waitfor /dev/sd0
+
+    display_msg "Starting I2C bus 1 ..."
+    i2c-bcm2711 -p0xfe804000 --b100000 --u1
+    waitfor /dev/i2c1
+
+    display_msg "Starting networking ..."
+    io-sock -m phy -m fdt -m phy_fdt -d genet
+    waitfor /dev/socket
+    dhcpcd -bqq
+
+    # Our own resource manager publishes sensor readings here.
+    sensord -i /dev/i2c1 &
+    waitfor /dev/sensors  # ifscope: provides=/dev/sensors
+
+    reopen /dev/ser1
+    [+session] ksh &
+}
+
+[uid=0 gid=0]
+
+[type=link] /bin/sh=/bin/ksh
+[type=link] /dev/console=/dev/ser1
+
+## Runtime linker and core libraries
+ldqnx-64.so.2=ldqnx-64.so.2
+/lib/libc.so=libc.so
+/lib/libgcc_s.so=libgcc_s.so
+/lib/libm.so=libm.so
+/lib/libsocket.so=libsocket.so
+/lib/libslog2.so=libslog2.so
+/lib/libpci.so=libpci.so
+/lib/libcam.so=libcam.so
+/usr/lib/libfdt.so=libfdt.so
+
+## Drivers and modules
+/lib/dll/io-blk.so=io-blk.so
+/lib/dll/cam-disk.so=cam-disk.so
+/lib/dll/fs-qnx6.so=fs-qnx6.so
+/lib/dll/fs-dos.so=fs-dos.so
+/lib/dll/devs-genet.so=devs-genet.so
+/lib/dll/mods-phy.so=mods-phy.so
+/lib/dll/mods-fdt.so=mods-fdt.so
+/lib/dll/mods-phy_fdt.so=mods-phy_fdt.so
+/lib/dll/pci/pci_hw-bcm2711-rpi4.so=pci/pci_hw-bcm2711-rpi4.so
+
+/sbin/slogger2=slogger2
+/sbin/pipe=pipe
+/sbin/mqueue=mqueue
+/sbin/random=random
+/sbin/devc-serminiuart=devc-serminiuart
+/sbin/pci-server=pci-server
+/sbin/devb-sdmmc-bcm2711=devb-sdmmc-bcm2711
+/sbin/i2c-bcm2711=i2c-bcm2711
+/sbin/io-sock=io-sock
+/sbin/dhcpcd=dhcpcd
+/bin/ksh=ksh
+/bin/pidin=pidin
+/bin/slog2info=slog2info
+
+## Application
+[perms=0755] /usr/bin/sensord=sensord
+
+[perms=0644] /etc/profile = {
+export HOME=/
+export PATH=/proc/boot:/sbin:/bin:/usr/bin:/usr/sbin
+export LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll
+}
