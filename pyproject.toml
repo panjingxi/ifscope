@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ifscope"
+version = "0.3.0"
+description = "Lint, analyze and visualize QNX 8.0 IFS buildfiles (mkifs) on Linux, macOS and Windows - no QNX SDP required"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Jingxi Pan", email = "zhuixian81@gmail.com" }]
+requires-python = ">=3.10"
+dependencies = ["pyelftools>=0.29"]
+keywords = ["qnx", "qnx8", "mkifs", "buildfile", "ifs", "embedded", "linter", "boot"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development :: Embedded Systems",
+  "Topic :: Software Development :: Quality Assurance",
+  "Environment :: Console",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+screenshots = ["playwright>=1.40"]
+
+[project.scripts]
+ifscope = "ifscope.cli:main"
+
+[tool.setuptools]
+packages = ["ifscope"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
