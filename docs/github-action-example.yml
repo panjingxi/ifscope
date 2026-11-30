@@ -1,0 +1,43 @@
+# .github/workflows/qnx-buildfiles.yml  -  drop this into your QNX BSP / image repo
+name: qnx-buildfiles
+on:
+  pull_request:
+    paths: ["**/*.build", "**/*.bld"]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write   # for SARIF upload (code scanning)
+
+jobs:
+  ifscope:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Option A: the composite action shipped in this repository
+      - name: Lint buildfiles with ifscope
+        uses: YOUR-GITHUB-USER/ifscope@v0.3.0   # <- replace with where you host ifscope
+        with:
+          buildfiles: images/rpi4.build images/qemu.build
+          # search: prebuilt/aarch64le        # optional: host binaries for ELF/DT_NEEDED checks
+          fail-on: error
+
+      # Option B: plain pip, no action needed
+      # - run: pip install ifscope   # or: pip install git+https://<your-host>/ifscope
+      # - run: ifscope lint images/rpi4.build --format github --fail-on error
+
+      - name: Upload SARIF to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ifscope.sarif
+          category: ifscope
+
+      - name: Upload HTML boot reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ifscope-report
+          path: ifscope-report/

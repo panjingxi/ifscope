@@ -1,0 +1,61 @@
+name: "ifscope - QNX buildfile lint"
+description: "Lint QNX 8.0 mkifs buildfiles, annotate the PR, upload SARIF and an HTML boot report"
+author: "Jingxi Pan"
+branding:
+  icon: "cpu"
+  color: "orange"
+inputs:
+  buildfiles:
+    description: "Space-separated list of buildfiles to check"
+    required: true
+  search:
+    description: "Optional space-separated host directories with the binaries/libraries (enables ELF checks)"
+    required: false
+    default: ""
+  fail-on:
+    description: "error | warning | info | never"
+    required: false
+    default: "error"
+  sarif-file:
+    description: "Where to write the SARIF report"
+    required: false
+    default: "ifscope.sarif"
+  report-dir:
+    description: "Directory for HTML reports"
+    required: false
+    default: "ifscope-report"
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install ifscope
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+    - name: Lint buildfiles
+      shell: bash
+      run: |
+        set +e
+        SEARCH=""
+        for d in ${{ inputs.search }}; do SEARCH="$SEARCH --search $d"; done
+        mkdir -p "${{ inputs.report-dir }}"
+        status=0
+        for bf in ${{ inputs.buildfiles }}; do
+          ifscope lint "$bf" $SEARCH --format github --fail-on never
+          ifscope report "$bf" $SEARCH -o "${{ inputs.report-dir }}/$(basename "$bf").html"
+          ifscope lint "$bf" $SEARCH --format text --color always --fail-on "${{ inputs.fail-on }}" || status=1
+        done
+        # one SARIF run per buildfile, merged into a single file
+        for bf in ${{ inputs.buildfiles }}; do
+          ifscope lint "$bf" $SEARCH --format sarif --fail-on never -o "${{ inputs.sarif-file }}.$(basename "$bf").json"
+        done
+        python - "${{ inputs.sarif-file }}" <<'PY'
+        import glob, json, sys
+        out = sys.argv[1]
+        runs = []
+        for f in sorted(glob.glob(out + ".*.json")):
+            runs += json.load(open(f))["runs"]
+        json.dump({"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0", "runs": runs}, open(out, "w"), indent=2)
+        PY
+        exit $status
