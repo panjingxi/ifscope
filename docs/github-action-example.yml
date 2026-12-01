@@ -18,7 +18,7 @@ jobs:
 
       # Option A: the composite action shipped in this repository
       - name: Lint buildfiles with ifscope
-        uses: YOUR-GITHUB-USER/ifscope@v0.3.0   # <- replace with where you host ifscope
+        uses: panjingxi/ifscope@v0.3.0   # <- replace with where you host ifscope
         with:
           buildfiles: images/rpi4.build images/qemu.build
           # search: prebuilt/aarch64le        # optional: host binaries for ELF/DT_NEEDED checks

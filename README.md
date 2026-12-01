@@ -139,7 +139,7 @@ Chromium (Playwright), and the terminal images are frames from `demo.mp4`.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: <you>/ifscope@v0.3.0
+- uses: panjingxi/ifscope@v0.3.0
   with:
     buildfiles: images/rpi4.build images/qemu.build
     search: prebuilt/aarch64le        # optional
