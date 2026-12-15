@@ -1,11 +1,6 @@
-# ifscope: a linter, analyzer and visualizer for QNX 8.0 IFS buildfiles
+**Catch boot-time bugs in your QNX 8.0 image before you flash the board.** ifscope lints, analyzes and visualizes `mkifs` buildfiles on any laptop or CI runner: no SDP, no licence, no target.
 
-**Category:** Developer Tooling & Host Tools
-**Built with:** Python 3.10+, pyelftools, Mermaid, SVG, Playwright (screenshots), ffmpeg (demo video), GitHub Actions / SARIF
-**Targets:** QNX 8.0 (QNX Everywhere): QEMU x86_64, Raspberry Pi 4, Raspberry Pi 5
-**Tagline:** Catch boot-time bugs in your QNX image before you flash the board.
-
----
+▶ 2-minute demo: https://youtu.be/B9b25VjtP60 · Code (MIT): https://github.com/panjingxi/ifscope
 
 ## Inspiration
 
@@ -22,7 +17,7 @@ an inline shell script closes the inline file early, and the rest of your script
 "files". Porting a QNX 7.1 BSP to 8.0 adds more: io-pkt is gone, several utilities and mount options
 were removed, and AArch64 boards pass the device tree differently.
 
-We wanted the feedback loop a modern language gets from a linter, for the file that decides whether a
+I wanted the feedback loop a modern language gets from a linter, for the file that decides whether a
 QNX system boots at all, and on any laptop or CI runner, without an SDP install.
 
 ## What it does
@@ -63,10 +58,10 @@ QNX system boots at all, and on any laptop or CI runner, without an SDP install.
 
 ## How we built it
 
-* **Research first.** We went through the QNX SDP 8.0 `mkifs` reference (grammar, every attribute,
+* **Research first.** I went through the QNX SDP 8.0 `mkifs` reference (grammar, every attribute,
   bootfile table, script modifiers and built-ins, search-path rules, inline-file permission
   defaults) and the *Migrating to QNX OS 8.0* guide. Each fact became a rule or a knowledge-table
-  entry, recorded with its source in `docs/research-notes.md`. We also read QNX's public Raspberry Pi
+  entry, recorded with its source in `docs/research-notes.md`. I also read QNX's public Raspberry Pi
   4/5 BSP buildfiles to learn real-world idioms, such as helper scripts and `sh -c` driver launches.
 * **A tolerant hand-written parser** (`ifscope/parser.py`) that keeps exact line numbers through
   includes, inline files and continuations, and reports syntax problems as diagnostics instead of
@@ -78,7 +73,7 @@ QNX system boots at all, and on any laptop or CI runner, without an SDP install.
 * **Rules** are small generator functions over that model (`ifscope/rules.py`) with a registry that
   powers `ifscope rules`, SARIF metadata and the docs.
 * **ELF analysis** uses pyelftools. So the shared-library checks can be tested without proprietary
-  binaries, we wrote a tiny ELF64 writer (`ifscope/fakeelf.py`) that emits valid,
+  binaries, I wrote a tiny ELF64 writer (`ifscope/fakeelf.py`) that emits valid,
   metadata-only files with chosen DT_NEEDED/SONAME/PT_INTERP/e_machine. The standard `file` utility
   identifies them as normal ELF binaries.
 * **Renderers** for text, JSON, SARIF 2.1.0, GitHub annotations, Mermaid, DOT, and a single-file HTML
@@ -94,13 +89,13 @@ QNX system boots at all, and on any laptop or CI runner, without an SDP install.
   spaces silently becomes three attributes. A `#` glued to a filename isn't a comment. Inline files
   end at the first unescaped `}`, which is great for catching `${VAR}` bugs and terrible for naive
   parsers. Getting these right while keeping accurate line numbers took several iterations.
-* **No false positives on real files.** A linter that cries wolf gets disabled. We tuned the rules
+* **No false positives on real files.** A linter that cries wolf gets disabled. I tuned the rules
   until QNX's own RPi4 and RPi5 BSP buildfiles (829 and 935 lines) produce zero errors and zero
-  warnings. Along the way we learned that in a `ksh` helper script, `waitfor` is the external
+  warnings. Along the way I learned that in a `ksh` helper script, `waitfor` is the external
   `/bin/waitfor` utility, not the procnto built-in. That turned into a rule.
 * **Knowing which driver creates which path** isn't written down in one place. Serial drivers number
   ports from `-u`, block drivers take `name=`, I²C uses `--u1`, and some drivers are launched
-  through `sh -c` or helper scripts. We built a small, extensible provider table and an escape hatch
+  through `sh -c` or helper scripts. I built a small, extensible provider table and an escape hatch
   (`# ifscope: provides=/dev/x`) for custom resource managers.
 * **Testing ELF logic without QNX binaries**, solved by generating synthetic ELF stubs.
 
