@@ -2,6 +2,8 @@
 
 **Lint, analyze and visualize QNX 8.0 IFS buildfiles on your host. No QNX SDP or licence needed.**
 
+▶ **[2-minute demo video](https://youtu.be/B9b25VjtP60)** · **[Devpost submission (QNX Global Hackathon)](https://devpost.com/software/ifscope)**
+
 `ifscope` reads the buildfiles you feed to `mkifs` (`*.build`, `*.bld`) and tells you, before you
 build, flash and wait for a serial console, that:
 
